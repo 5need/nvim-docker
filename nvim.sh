@@ -9,6 +9,15 @@ export MYPWD="$PWD"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$MYUID}"
 export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
 
+# Only hand the tmux socket to the container when we're inside tmux ($TMUX is
+# "socket,pid,index"). Otherwise docker would create /tmp/tmux-1000/default as a
+# root-owned directory and tmux could never start again.
+TMUX_SOCK=""
+if [ -n "$TMUX" ] && [ -S "${TMUX%%,*}" ]; then
+  TMUX_SOCK="${TMUX%%,*}"
+fi
+export TMUX_SOCK
+
 sudo chown -R "$(id -un):$(id -gn)" /home/mccullen/p/nvim-docker
 
 docker compose \
