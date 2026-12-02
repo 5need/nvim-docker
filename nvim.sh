@@ -20,6 +20,10 @@ export TMUX_SOCK
 
 sudo chown -R "$(id -un):$(id -gn)" /home/mccullen/p/nvim-docker
 
+/home/mccullen/p/nvim-docker/clipboard-bridge.sh &
+CLIPBOARD_BRIDGE_PID=$!
+trap 'kill "$CLIPBOARD_BRIDGE_PID" 2>/dev/null' EXIT
+
 docker compose \
   -f /home/mccullen/p/nvim-docker/docker-compose.yaml \
   run --rm nvim "$@"

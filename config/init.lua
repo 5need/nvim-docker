@@ -57,6 +57,98 @@ do
   --  Remove this option if you want your OS clipboard to remain independent.
   --  See `:help 'clipboard'`
   vim.schedule(function()
+    -- docker-compose.yaml bind-mounts the host's Wayland socket in so wl-copy/wl-paste
+    -- work. On WSL that socket is a symlink into /mnt/wslg, which Docker Desktop's VM
+    -- can't see, so the mount ends up broken and wl-copy fails with
+    -- "failed to connect to wayland server". Probe the socket directly and fall back to
+    -- nvim's builtin OSC 52 clipboard (copies out through the terminal) when it's not
+    -- actually reachable, leaving the native-Linux/Wayland path untouched.
+    local function has_working_wayland_socket()
+      local xdg_runtime_dir = os.getenv 'XDG_RUNTIME_DIR'
+      local wayland_display = os.getenv 'WAYLAND_DISPLAY'
+      if not (xdg_runtime_dir and wayland_display) then
+        return false
+      end
+
+      local pipe = vim.uv.new_pipe(false)
+      local connected, done = false, false
+      pipe:connect(xdg_runtime_dir .. '/' .. wayland_display, function(err)
+        connected = err == nil
+        done = true
+        pipe:close()
+      end)
+      vim.wait(200, function()
+        return done
+      end, 10)
+      return connected
+    end
+
+    -- clipboard-bridge.sh (started by nvim.sh/nvim-cli.sh on the WSL host, outside this
+    -- container) relays through these fifos to clip.exe/powershell.exe, because WSL
+    -- interop can't be reached from inside the container directly (its vsock mechanism
+    -- breaks across Docker's own PID/network namespaces). OSC 52 is a dead end here too:
+    -- tmux doesn't forward it to the host terminal in this setup. Prefer the bridge when
+    -- it's running; it's instant and has no per-paste permission prompt.
+    local function clip_bridge_paths()
+      local dir = vim.fn.expand '~/.cache/nvim-docker-clipboard'
+      return {
+        dir = dir,
+        copy_fifo = dir .. '/copy.fifo',
+        paste_request_fifo = dir .. '/paste-request.fifo',
+        paste_response_fifo = dir .. '/paste-response.fifo',
+      }
+    end
+
+    local function has_clip_bridge()
+      local p = clip_bridge_paths()
+      return vim.uv.fs_stat(p.copy_fifo) ~= nil
+        and vim.uv.fs_stat(p.paste_request_fifo) ~= nil
+        and vim.uv.fs_stat(p.paste_response_fifo) ~= nil
+    end
+
+    local function clip_bridge_copy()
+      return function(lines)
+        local p = clip_bridge_paths()
+        vim.system({ 'sh', '-c', 'cat > ' .. vim.fn.shellescape(p.copy_fifo) }, {
+          stdin = table.concat(lines, '\n'),
+        }):wait(2000)
+      end
+    end
+
+    local function clip_bridge_paste()
+      return function()
+        local p = clip_bridge_paths()
+        -- One shell invocation (not two) to shave off an extra container-side subprocess
+        -- spawn from the round trip.
+        local cmd = string.format('echo go > %s && cat %s', vim.fn.shellescape(p.paste_request_fifo), vim.fn.shellescape(p.paste_response_fifo))
+        local out = vim.system({ 'sh', '-c', cmd }, { text = true }):wait(2000)
+        return vim.split(out and out.stdout or '', '\n')
+      end
+    end
+
+    if has_working_wayland_socket() then
+      -- leave wl-copy/wl-paste as the default provider
+    elseif has_clip_bridge() then
+      vim.g.clipboard = {
+        name = 'WinClipBridge',
+        copy = { ['+'] = clip_bridge_copy(), ['*'] = clip_bridge_copy() },
+        paste = { ['+'] = clip_bridge_paste(), ['*'] = clip_bridge_paste() },
+        cache_enabled = false,
+      }
+    else
+      vim.g.clipboard = {
+        name = 'OSC 52',
+        copy = {
+          ['+'] = require('vim.ui.clipboard.osc52').copy '+',
+          ['*'] = require('vim.ui.clipboard.osc52').copy '*',
+        },
+        paste = {
+          ['+'] = require('vim.ui.clipboard.osc52').paste '+',
+          ['*'] = require('vim.ui.clipboard.osc52').paste '*',
+        },
+      }
+    end
+
     vim.o.clipboard = 'unnamedplus'
   end)
 
@@ -470,7 +562,7 @@ do
   -- See `:help telescope` and `:help telescope.setup()`
   require('telescope').setup {
     defaults = {
-      file_ignore_patterns = { '%.min%.js$', '_templ%.go$', 'node_modules/' },
+      file_ignore_patterns = { '%.min%.js$', '_templ%.go$', 'node_modules/', '%.md$' },
       mappings = {
         i = {
           ['<C-u>'] = false,
