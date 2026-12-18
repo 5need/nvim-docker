@@ -301,9 +301,10 @@ do
   vim.keymap.set('n', '<leader>ll', '<cmd>Restart<cr>', { silent = true })
 
   vim.api.nvim_create_user_command('LazyGit', function()
-    vim.fn.system 'tmux -S /tmp/tmux-host display-popup -E -w 90% -h 90% lazygit'
+    vim.fn.system
+      'tmux -S /tmp/tmux-host split-window -h -Z /bin/sh -c "export PATH=/home/mccullen/.nix-profile/bin:/run/current-system/sw/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; exec /home/mccullen/.nix-profile/bin/lazygit"'
   end, {
-    desc = 'Open LazyGit in a tmux popup',
+    desc = 'Open LazyGit in a zoomed tmux split',
   })
 
   -- Open file explorer
