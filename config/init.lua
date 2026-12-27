@@ -310,6 +310,18 @@ do
   -- Open file explorer
   vim.keymap.set('n', '<leader>e', '<cmd>Oil<CR>', { silent = true })
 
+  -- No args on startup -> open Oil, same as <leader>e
+  vim.api.nvim_create_autocmd('VimEnter', {
+    group = vim.api.nvim_create_augroup('oil-on-no-args', { clear = true }),
+    callback = function()
+      if vim.fn.argc() == 0 then
+        vim.defer_fn(function()
+          vim.cmd 'Oil'
+        end, 1)
+      end
+    end,
+  })
+
   -- Based Keyboard remaps
   vim.keymap.set({ 'n', 'v' }, 'j', 'h', { silent = true })
   vim.keymap.set({ 'n', 'v' }, 'k', 'j', { silent = true })

@@ -24,9 +24,18 @@ sudo chown -R "$(id -un):$(id -gn)" /home/mccullen/p/nvim-docker
 CLIPBOARD_BRIDGE_PID=$!
 trap 'kill "$CLIPBOARD_BRIDGE_PID" 2>/dev/null' EXIT
 
+args=()
+for a in "$@"; do
+  if [ "$a" = "--lg" ]; then
+    args+=(-c LazyGit)
+  else
+    args+=("$a")
+  fi
+done
+
 docker compose \
   -f /home/mccullen/p/nvim-docker/docker-compose.yaml \
-  run --rm nvim "$@"
+  run --rm nvim "${args[@]}"
 
 tmux setw automatic-rename on
 tmux rename-window "$win_name_before"
