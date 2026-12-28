@@ -7,19 +7,19 @@ services:
     container_name: nvim
     user: "${MYUID}:${MYGID}" # Run as host user
     volumes:
-      - /home/mccullen:/home/mccullen
-      - ./config:/home/mccullen/.config/nvim
-      - ./local:/home/mccullen/.local
+      - "${HOST_HOME}:${HOST_HOME}"
+      - "./config:${HOST_HOME}/.config/nvim"
+      - "./local:${HOST_HOME}/.local"
       # Set by nvim.sh only when running inside tmux; /dev/null otherwise
       - "${TMUX_SOCK:-/dev/null}:/tmp/tmux-host"
       # Get wl-copy and wl-paste working
       - "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}:/run/user/${MYUID}/${WAYLAND_DISPLAY}"
     working_dir: "${MYPWD}"
     environment:
-      - HOME=/home/mccullen
-      - GOCACHE=/home/mccullen/.cache/go-build
-      - GOBIN=/home/mccullen/go/bin
-      - GOPATH=/home/mccullen/go
+      - HOME=${HOST_HOME}
+      - GOCACHE=${HOST_HOME}/.cache/go-build
+      - GOBIN=${HOST_HOME}/go/bin
+      - GOPATH=${HOST_HOME}/go
       # Get wl-copy and wl-paste working
       - WAYLAND_DISPLAY=${WAYLAND_DISPLAY}
       - XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR}

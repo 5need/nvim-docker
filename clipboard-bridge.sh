@@ -5,7 +5,7 @@
 # container at all: it relies on a vsock connection that breaks across Docker's
 # own PID/network namespaces. So this runs on the host instead, and nvim talks
 # to it through named pipes under ~/.cache/nvim-docker-clipboard, which is
-# inside the already-shared /home/mccullen bind mount.
+# inside the already-shared $HOME bind mount.
 #
 # Uses win32yank.exe rather than clip.exe/powershell.exe: a fresh PowerShell
 # process takes ~200ms to start up just for Get-Clipboard. win32yank is a tiny
